@@ -265,3 +265,32 @@ button {
   border-radius: 8px;
   padding: 10px;
 }
+
+/* Dark mode */
+:root[data-theme="dark"] {
+  --bg: #141513;
+  --card: #1e201d;
+  --text: #ecebe6;
+  --muted: #9a9993;
+  --border: #33362f;
+  --accent: #3fb68a;
+  --accent-text: #0d1a14;
+  --input-bg: #262823;
+  color-scheme: dark;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.theme-toggle {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
