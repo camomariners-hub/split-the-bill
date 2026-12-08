@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import ThemeToggle from "./ThemeToggle";
+import Link from "next/link";
+import { supabase } from "../lib/supabase";
+import { money } from "./money";
+import Nav from "./Nav";
+import useUser from "./useUser";
 
 const TIP_PRESETS = [0, 15, 18, 20, 25];
-
-const money = (n) =>
-  n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 const toNumber = (value) => {
   const n = parseFloat(value);
@@ -19,6 +20,8 @@ export default function Home() {
   const [tipPercent, setTipPercent] = useState(18);
   const [people, setPeople] = useState(["Person 1", "Person 2"]);
   const [roundUp, setRoundUp] = useState(false);
+  const [saveState, setSaveState] = useState(""); // "", "saving", "saved", or an error message
+  const user = useUser();
 
   const bill = toNumber(subtotal);
   const taxAmount = toNumber(tax);
@@ -30,16 +33,42 @@ export default function Home() {
   const share = roundUp ? Math.ceil(exactShare) : exactShare;
   const collected = share * count;
 
+  // Any edit after saving means the next Save is a new split.
+  const edit = (setter) => (value) => {
+    setSaveState("");
+    setter(value);
+  };
+  const changeSubtotal = edit(setSubtotal);
+  const changeTax = edit(setTax);
+  const changeTip = edit(setTipPercent);
+  const changePeople = edit(setPeople);
+  const changeRoundUp = edit(setRoundUp);
+
   const addPerson = () =>
-    setPeople((list) => [...list, `Person ${list.length + 1}`]);
+    changePeople((list) => [...list, `Person ${list.length + 1}`]);
 
   const removePerson = (index) =>
-    setPeople((list) => list.filter((_, i) => i !== index));
+    changePeople((list) => list.filter((_, i) => i !== index));
 
   const renamePerson = (index, name) =>
-    setPeople((list) => list.map((p, i) => (i === index ? name : p)));
+    changePeople((list) => list.map((p, i) => (i === index ? name : p)));
+
+  const save = async () => {
+    setSaveState("saving");
+    const { error } = await supabase.from("splits").insert({
+      subtotal: bill,
+      tax: taxAmount,
+      tip_percent: toNumber(tipPercent),
+      round_up: roundUp,
+      people: people.map((name, i) => name.trim() || `Person ${i + 1}`),
+      total: Math.round(total * 100) / 100,
+      share: Math.round(share * 100) / 100,
+    });
+    setSaveState(error ? error.message : "saved");
+  };
 
   const reset = () => {
+    setSaveState("");
     setSubtotal("");
     setTax("");
     setTipPercent(18);
@@ -49,12 +78,12 @@ export default function Home() {
 
   return (
     <main className="page">
+      <Nav />
       <header className="header">
         <div>
           <h1>Split the Bill</h1>
           <p>Enter the bill, pick a tip, and see what everyone owes.</p>
         </div>
-        <ThemeToggle />
       </header>
 
       <div className="layout">
@@ -72,7 +101,7 @@ export default function Home() {
                 step="0.01"
                 placeholder="0.00"
                 value={subtotal}
-                onChange={(e) => setSubtotal(e.target.value)}
+                onChange={(e) => changeSubtotal(e.target.value)}
               />
             </div>
           </label>
@@ -88,7 +117,7 @@ export default function Home() {
                 step="0.01"
                 placeholder="0.00"
                 value={tax}
-                onChange={(e) => setTax(e.target.value)}
+                onChange={(e) => changeTax(e.target.value)}
               />
             </div>
           </label>
@@ -101,7 +130,7 @@ export default function Home() {
                   key={p}
                   type="button"
                   className={Number(tipPercent) === p ? "chip active" : "chip"}
-                  onClick={() => setTipPercent(p)}
+                  onClick={() => changeTip(p)}
                 >
                   {p}%
                 </button>
@@ -113,7 +142,7 @@ export default function Home() {
                   step="1"
                   aria-label="Custom tip percent"
                   value={tipPercent}
-                  onChange={(e) => setTipPercent(e.target.value)}
+                  onChange={(e) => changeTip(e.target.value)}
                 />
                 <span>%</span>
               </div>
@@ -151,7 +180,7 @@ export default function Home() {
             <input
               type="checkbox"
               checked={roundUp}
-              onChange={(e) => setRoundUp(e.target.checked)}
+              onChange={(e) => changeRoundUp(e.target.checked)}
             />
             Round each share up to the nearest dollar
           </label>
@@ -196,6 +225,36 @@ export default function Home() {
             <p className="note">
               Rounding up collects {money(collected)}, which is{" "}
               {money(collected - total)} extra toward the tip.
+            </p>
+          )}
+
+          {supabase && user && (
+            <>
+              <button
+                type="button"
+                className="primary save"
+                onClick={save}
+                disabled={total <= 0 || saveState === "saving" || saveState === "saved"}
+              >
+                {saveState === "saving"
+                  ? "Saving…"
+                  : saveState === "saved"
+                    ? "Saved ✓"
+                    : "Save"}
+              </button>
+              {saveState === "saved" && (
+                <p className="note">
+                  Saved. <Link href="/history">See your history</Link>
+                </p>
+              )}
+              {saveState && !["saving", "saved"].includes(saveState) && (
+                <p className="error">{saveState}</p>
+              )}
+            </>
+          )}
+          {supabase && user === null && (
+            <p className="note">
+              <Link href="/login">Log in</Link> to save this split.
             </p>
           )}
 

@@ -4,3 +4,8 @@ out/
 .DS_Store
 *.log
 next-env.d.ts
+
+# Keys stay off GitHub
+.env
+.env*.local
+.vercel/
